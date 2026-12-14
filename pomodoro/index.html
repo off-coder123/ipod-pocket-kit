@@ -1,0 +1,1568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pomodoro</title>
+  <style>
+    :root {
+      --bg: #12080a;
+      --panel: #1c0c10;
+      --fg: #fff4f6;
+      --muted: #b8989f;
+      --accent: #d91e36;
+      --accent-bright: #ff2d55;
+      --accent-text: #ff6b86;
+      --accent-soft: rgba(255, 45, 85, 0.16);
+      --accent-press: rgba(255, 45, 85, 0.24);
+      --btn-grad-top: #ff2d55;
+      --btn-border: #ff4d6d;
+      --bg-glow: #240b11;
+      --panel-grad-top: #220e13;
+      --mini-bg: #17090d;
+      --press-bg: #261016;
+      --track: #2e151b;
+      --border: #3d1b23;
+      --border-strong: #592632;
+      --border-hi: rgba(255, 120, 145, 0.18);
+      --ease-ios: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+      --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    body.break-mode {
+      --bg: #071408;
+      --panel: #0c1f0e;
+      --fg: #f1fff2;
+      --muted: #95b898;
+      --accent: #138808;
+      --accent-bright: #1fd117;
+      --accent-text: #59f252;
+      --accent-soft: rgba(31, 209, 23, 0.16);
+      --accent-press: rgba(31, 209, 23, 0.25);
+      --btn-grad-top: #22e019;
+      --btn-border: #4df046;
+      --bg-glow: #0d3610;
+      --panel-grad-top: #0f2912;
+      --mini-bg: #081709;
+      --press-bg: #112913;
+      --track: #142e17;
+      --border: #1d4221;
+      --border-strong: #285c2e;
+      --border-hi: rgba(110, 245, 105, 0.2);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle at top, var(--bg-glow) 0%, var(--bg) 68%);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      padding: 18px;
+      transition: background 220ms var(--ease-ios), color 180ms var(--ease-ios);
+    }
+    .app {
+      width: 100%;
+      max-width: 340px;
+      background: linear-gradient(180deg, var(--panel-grad-top) 0%, var(--panel) 100%);
+      border: 1px solid var(--border);
+      box-shadow: inset 0 1px 0 var(--border-hi);
+      border-radius: 14px;
+      padding: 20px 16px;
+      overflow: hidden;
+      transition: background 220ms var(--ease-ios), border-color 180ms var(--ease-ios);
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .app-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    .miniscreen {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: var(--mini-bg);
+      border: 1px solid var(--border-strong);
+      box-shadow: inset 0 1px 0 var(--border-hi);
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 12px;
+      transition: opacity 160ms var(--ease-ios), transform 180ms var(--ease-spring), background-color 180ms var(--ease-ios), border-color 180ms var(--ease-ios);
+    }
+    .mini-left {
+      min-width: 0;
+      flex: 1;
+    }
+    .mini-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent-text);
+    }
+    .mini-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent-bright);
+      flex-shrink: 0;
+    }
+    .mini-time {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--fg);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+    .mini-note {
+      font-size: 10px;
+      color: var(--muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mode {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      color: var(--accent-bright);
+      text-align: center;
+      margin-bottom: 4px;
+      transition: color 180ms var(--ease-ios);
+    }
+    .clock {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
+      font-size: 56px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.05;
+      text-align: center;
+      margin: 8px 0 18px;
+    }
+    .group-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      text-align: left;
+      margin: 12px 0 6px;
+    }
+    .presets {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+    .presets.breaks {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    button, select {
+      background: var(--bg);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 8px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      transition: transform 140ms var(--ease-spring), background-color 140ms var(--ease-ios), border-color 140ms var(--ease-ios), color 140ms var(--ease-ios);
+    }
+    button:active {
+      transform: scale(0.96);
+      background: var(--press-bg);
+    }
+    button.small {
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: -0.005em;
+    }
+    button.mini-stop {
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--accent-soft);
+      border-color: var(--accent-bright);
+      color: var(--accent-text);
+      flex-shrink: 0;
+    }
+    button.active {
+      border-color: var(--accent-bright);
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      font-weight: 600;
+    }
+    button.active:active {
+      transform: scale(0.96);
+      background: var(--accent-press);
+    }
+    .controls {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      margin-top: 18px;
+      margin-bottom: 14px;
+    }
+    button.primary {
+      background: linear-gradient(180deg, var(--btn-grad-top) 0%, var(--accent) 100%);
+      color: #ffffff;
+      border-color: var(--btn-border);
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      padding: 10px 20px;
+    }
+    button.primary:active {
+      transform: scale(0.96);
+      opacity: 0.9;
+    }
+    .meta {
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: -0.005em;
+      color: var(--muted);
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .view-panel {
+      transition: transform 220ms var(--ease-spring), opacity 180ms var(--ease-ios);
+    }
+    .view-panel.is-animating {
+      will-change: transform, opacity;
+    }
+    .view-panel.slide-in-right {
+      transform: translateX(18px);
+      opacity: 0;
+    }
+    .view-panel.slide-in-left {
+      transform: translateX(-18px);
+      opacity: 0;
+    }
+    .segmented {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      margin-bottom: 12px;
+    }
+    .segmented button {
+      border: 1px solid transparent;
+      border-radius: 7px;
+      padding: 6px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      background: transparent;
+    }
+    .segmented button.active {
+      background: var(--accent-soft);
+      border-color: var(--accent-bright);
+      color: var(--accent-text);
+    }
+    .avg-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      box-shadow: inset 0 1px 0 var(--border-hi);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 12px;
+      text-align: left;
+    }
+    .avg-kicker {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .avg-headline {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", sans-serif;
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: var(--fg);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+    .avg-sub {
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      margin-top: 4px;
+    }
+    .chart-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .chart-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+    .chart-sub {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .pie-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .pie-svg {
+      width: 104px;
+      height: 104px;
+      flex-shrink: 0;
+    }
+    .legend {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      flex: 1;
+      min-width: 0;
+    }
+    .legend-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .legend-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+    .legend-label {
+      color: var(--muted);
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    .legend-val {
+      color: var(--fg);
+      font-weight: 600;
+      font-size: 11px;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+    .history-list {
+      list-style: none;
+      margin: 10px 0 12px;
+      padding: 0;
+      max-height: 135px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      border-top: 1px solid var(--border);
+    }
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 4px;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .history-date {
+      color: var(--fg);
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .history-stats {
+      color: var(--muted);
+    }
+    .empty-msg {
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+      padding: 18px 8px;
+    }
+    .history-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      box-shadow: inset 0 1px 0 var(--border-hi);
+      border-radius: 10px;
+      padding: 10px;
+      text-align: left;
+    }
+    .stat-box .avg-headline {
+      font-size: 18px;
+    }
+    .csv-toolbar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .csv-status {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 10px;
+      text-align: left;
+      min-height: 14px;
+    }
+    .archive-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding: 9px 4px;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
+    .archive-row-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .archive-row-sub {
+      color: var(--muted);
+      font-size: 10px;
+    }
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="top-bar">
+      <span id="viewTitle" class="app-title">Pomodoro</span>
+      <button id="historyToggleBtn" class="small" type="button" aria-pressed="false">History</button>
+    </div>
+
+    <div id="miniscreen" class="miniscreen hidden" aria-live="polite">
+      <div class="mini-left">
+        <div class="mini-top">
+          <span class="mini-dot"></span>
+          <span id="miniMode">FOCUS</span>
+          <span id="miniClock" class="mini-time">44:00</span>
+        </div>
+        <div id="miniNote" class="mini-note">Timer ongoing — does not stop until you press Stop</div>
+      </div>
+      <button id="miniStopBtn" class="mini-stop" type="button">Stop</button>
+    </div>
+
+    <section id="timerView" class="view-panel">
+      <div id="modeLabel" class="mode">Focus (44m)</div>
+      <div id="clock" class="clock">44:00</div>
+
+      <div class="group-label">Focus</div>
+      <div id="focusPresets" class="presets">
+        <button type="button" data-focus="44">44m</button>
+        <button type="button" data-focus="49">49m</button>
+        <button type="button" data-focus="54">54m</button>
+        <button type="button" data-focus="59">59m</button>
+      </div>
+
+      <div class="group-label">Break</div>
+      <div id="breakPresets" class="presets breaks">
+        <button type="button" data-break="16">16m</button>
+        <button type="button" data-break="11">11m</button>
+        <button type="button" data-break="6">6m</button>
+      </div>
+
+      <div class="controls">
+        <button id="toggleBtn" class="primary" type="button">Start</button>
+        <button id="resetBtn" type="button">Reset</button>
+        <button id="switchBtn" type="button">Switch</button>
+      </div>
+      <div id="countLabel" class="meta">Today: 0 done · 0m 00s</div>
+    </section>
+
+    <section id="historyView" class="view-panel hidden">
+      <div class="segmented" role="tablist" aria-label="History mode">
+        <button id="subTabDaily" type="button" role="tab" aria-selected="true" class="active">Daily (7d)</button>
+        <button id="subTabArchive" type="button" role="tab" aria-selected="false">CSV Archive</button>
+      </div>
+
+      <!-- SECTION 1: Local Last-7-Days Screen Time & Pie Chart -->
+      <div id="dailySection">
+        <div class="avg-card">
+          <div class="avg-kicker">Daily Average (Last 7 Days)</div>
+          <div id="avgHeadline" class="avg-headline">0.0 hrs a day</div>
+          <div id="avgSub" class="avg-sub">0m 00s avg over the last 7 days</div>
+        </div>
+
+        <div id="chartCard" class="chart-card">
+          <div class="chart-header">
+            <span class="chart-title">Last 7 Days Split</span>
+            <span id="sevenDayTotalLabel" class="chart-sub">Total: 0m 00s</span>
+          </div>
+          <div id="pieContainer" class="pie-wrap">
+            <svg id="pieSvg" class="pie-svg" viewBox="0 0 120 120" aria-label="Last 7 days focus distribution pie chart"></svg>
+            <div id="sevenDayLegend" class="legend"></div>
+          </div>
+          <div id="chartEmpty" class="empty-msg hidden">No focus time logged in the last 7 days.</div>
+        </div>
+
+        <ul id="historyList" class="history-list"></ul>
+        <div class="history-actions">
+          <button id="exportCsvBtn" class="small" type="button">Export CSV (366d)</button>
+          <button id="clearHistoryBtn" class="small" type="button">Clear Local</button>
+        </div>
+      </div>
+
+      <!-- SECTION 2: Separate Historical CSV Import & Long-Term Stats (up to 366 days) -->
+      <div id="archiveSection" class="hidden">
+        <div class="csv-toolbar">
+          <button id="exportCsvBtnArchive" class="small" type="button">Export CSV (366d)</button>
+          <button id="importCsvBtn" class="small active" type="button">Import CSV (366d)</button>
+          <input id="csvFileInput" type="file" accept=".csv,text/csv" class="hidden" />
+        </div>
+        <div id="csvStatus" class="csv-status">Import a tracking CSV (up to 366 days) for historical stats.</div>
+
+        <div class="stat-grid">
+          <div class="stat-box">
+            <div class="avg-kicker">Favourite Workday</div>
+            <div id="favWorkdayVal" class="avg-headline">—</div>
+            <div id="favWorkdaySub" class="avg-sub">No imported rows</div>
+          </div>
+          <div class="stat-box">
+            <div class="avg-kicker">Avg Worktime a Day</div>
+            <div id="archiveAvgVal" class="avg-headline">0.0 hrs</div>
+            <div id="archiveAvgSub" class="avg-sub">0 days in file</div>
+          </div>
+        </div>
+
+        <div class="stat-grid">
+          <div class="stat-box">
+            <div class="avg-kicker">Archived Total</div>
+            <div id="archiveTotalHrs" class="avg-headline">0.0 hrs</div>
+            <div id="archiveTotalDays" class="avg-sub">Across 0 days</div>
+          </div>
+          <div class="stat-box">
+            <div class="avg-kicker">Completed Runs</div>
+            <div id="archiveTotalSessions" class="avg-headline">0</div>
+            <div id="archiveAvgSessions" class="avg-sub">0.0 / day avg</div>
+          </div>
+        </div>
+
+        <ul id="archiveList" class="history-list"></ul>
+        <div class="history-actions">
+          <button id="clearArchiveBtn" class="small" type="button">Clear Archive</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const FOCUS_OPTIONS = [44, 49, 54, 59];
+    const BREAK_OPTIONS = [16, 11, 6];
+    const COMPLETION_GRACE_MS = 100 * 1000; // Skips/stops within 100s of completion count as completed
+    const MAX_CSV_DAYS = 366;
+    const STORAGE_KEY = "ipod_pomodoro_v19";
+    const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    const SHORT_WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+    const FOCUS_SLICE_COLORS = [
+      "#ff2d55",
+      "#ff5c7c",
+      "#d91e36",
+      "#ff859d",
+      "#b0152a",
+      "#ffadc0",
+      "#870e1f"
+    ];
+    const BREAK_SLICE_COLORS = [
+      "#1fd117",
+      "#4df046",
+      "#138808",
+      "#7ef578",
+      "#0d6305",
+      "#a8f7a4",
+      "#084003"
+    ];
+
+    const viewTitle = document.getElementById("viewTitle");
+    const historyToggleBtn = document.getElementById("historyToggleBtn");
+    const miniscreen = document.getElementById("miniscreen");
+    const miniMode = document.getElementById("miniMode");
+    const miniClock = document.getElementById("miniClock");
+    const miniNote = document.getElementById("miniNote");
+    const miniStopBtn = document.getElementById("miniStopBtn");
+
+    const timerView = document.getElementById("timerView");
+    const historyView = document.getElementById("historyView");
+    const subTabDaily = document.getElementById("subTabDaily");
+    const subTabArchive = document.getElementById("subTabArchive");
+    const dailySection = document.getElementById("dailySection");
+    const archiveSection = document.getElementById("archiveSection");
+
+    const avgHeadline = document.getElementById("avgHeadline");
+    const avgSub = document.getElementById("avgSub");
+    const sevenDayTotalLabel = document.getElementById("sevenDayTotalLabel");
+    const pieSvg = document.getElementById("pieSvg");
+    const pieContainer = document.getElementById("pieContainer");
+    const sevenDayLegend = document.getElementById("sevenDayLegend");
+    const chartEmpty = document.getElementById("chartEmpty");
+    const historyList = document.getElementById("historyList");
+    const exportCsvBtn = document.getElementById("exportCsvBtn");
+    const clearHistoryBtn = document.getElementById("clearHistoryBtn");
+
+    const exportCsvBtnArchive = document.getElementById("exportCsvBtnArchive");
+    const importCsvBtn = document.getElementById("importCsvBtn");
+    const csvFileInput = document.getElementById("csvFileInput");
+    const csvStatus = document.getElementById("csvStatus");
+    const favWorkdayVal = document.getElementById("favWorkdayVal");
+    const favWorkdaySub = document.getElementById("favWorkdaySub");
+    const archiveAvgVal = document.getElementById("archiveAvgVal");
+    const archiveAvgSub = document.getElementById("archiveAvgSub");
+    const archiveTotalHrs = document.getElementById("archiveTotalHrs");
+    const archiveTotalDays = document.getElementById("archiveTotalDays");
+    const archiveTotalSessions = document.getElementById("archiveTotalSessions");
+    const archiveAvgSessions = document.getElementById("archiveAvgSessions");
+    const archiveList = document.getElementById("archiveList");
+    const clearArchiveBtn = document.getElementById("clearArchiveBtn");
+
+    const modeLabel = document.getElementById("modeLabel");
+    const clockEl = document.getElementById("clock");
+    const toggleBtn = document.getElementById("toggleBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const switchBtn = document.getElementById("switchBtn");
+    const countLabel = document.getElementById("countLabel");
+    const focusButtons = Array.from(document.querySelectorAll("[data-focus]"));
+    const breakButtons = Array.from(document.querySelectorAll("[data-break]"));
+
+    function dateKeyFromDate(d) {
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function dateKeyFromMs(ts) {
+      return dateKeyFromDate(new Date(ts));
+    }
+
+    function todayKey() {
+      return dateKeyFromMs(Date.now());
+    }
+
+    function getLastNDaysKeys(n, refDate = new Date()) {
+      const keys = [];
+      for (let i = n - 1; i >= 0; i--) {
+        const d = new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate() - i);
+        keys.push(dateKeyFromDate(d));
+      }
+      return keys;
+    }
+
+    function parseDateKey(dayKey) {
+      const parts = String(dayKey || "").split("-").map(Number);
+      if (parts.length !== 3 || parts.some(isNaN)) return null;
+      return new Date(parts[0], parts[1] - 1, parts[2]);
+    }
+
+    function dayOfWeekFromDateKey(dayKey) {
+      const d = parseDateKey(dayKey);
+      if (!d) return "";
+      return WEEKDAYS[d.getDay()] || "";
+    }
+
+    function shortDayLabel(dayKey) {
+      const d = parseDateKey(dayKey);
+      if (!d) return dayKey;
+      return `${SHORT_WEEKDAYS[d.getDay()]} ${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function formatTimeOfDay(ts) {
+      if (typeof ts !== "number" || !isFinite(ts) || ts <= 0) return "--";
+      const d = new Date(ts);
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mm = String(d.getMinutes()).padStart(2, "0");
+      const ss = String(d.getSeconds()).padStart(2, "0");
+      return `${hh}:${mm}:${ss}`;
+    }
+
+    let state = {
+      focusMin: 44,
+      breakMin: 16,
+      isFocus: true,
+      running: false,
+      endAt: null,
+      remainingMs: 44 * 60 * 1000,
+      runStartedAt: null,
+      runStartRemainingMs: null,
+      subSecRemainderMs: 0,
+      showHistory: false,
+      historySubTab: "daily", // "daily" | "archive"
+      history: {},
+      importedRows: []
+    };
+
+    function durationMsForCurrentMode() {
+      return (state.isFocus ? state.focusMin : state.breakMin) * 60 * 1000;
+    }
+
+    function formatClock(ms) {
+      const totalSec = Math.max(0, Math.ceil(ms / 1000));
+      const mins = Math.floor(totalSec / 60);
+      const secs = totalSec % 60;
+      return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+    }
+
+    function formatExactDuration(totalSec) {
+      const safeSec = Math.max(0, Math.floor(Number(totalSec) || 0));
+      const hours = Math.floor(safeSec / 3600);
+      const mins = Math.floor((safeSec % 3600) / 60);
+      const secs = safeSec % 60;
+      if (hours > 0) {
+        return `${hours}h ${mins}m ${String(secs).padStart(2, "0")}s`;
+      }
+      return `${mins}m ${String(secs).padStart(2, "0")}s`;
+    }
+
+    function getDayEntry(day) {
+      const entry = state.history[day];
+      if (!entry || typeof entry !== "object") {
+        return { completedSessions: 0, focusSec: 0, firstStartMs: null, lastEndMs: null };
+      }
+      return {
+        completedSessions: Number(entry.completedSessions) || 0,
+        focusSec: Number(entry.focusSec) || 0,
+        firstStartMs: typeof entry.firstStartMs === "number" ? entry.firstStartMs : null,
+        lastEndMs: typeof entry.lastEndMs === "number" ? entry.lastEndMs : null
+      };
+    }
+
+    function getLoggedDaysSortedDesc() {
+      return Object.keys(state.history)
+        .filter((day) => {
+          const entry = getDayEntry(day);
+          return entry.completedSessions > 0 || entry.focusSec > 0;
+        })
+        .sort()
+        .reverse();
+    }
+
+    function addToDayHistory(day, sec, sessionsDone, segStartMs, segEndMs) {
+      const addSec = Math.max(0, Math.floor(sec || 0));
+      const addDone = Math.max(0, Math.floor(sessionsDone || 0));
+      if (addSec === 0 && addDone === 0) return;
+
+      const current = getDayEntry(day);
+      let firstStartMs = current.firstStartMs;
+      let lastEndMs = current.lastEndMs;
+
+      if (typeof segStartMs === "number" && segStartMs > 0) {
+        firstStartMs = firstStartMs === null ? segStartMs : Math.min(firstStartMs, segStartMs);
+      }
+      if (typeof segEndMs === "number" && segEndMs > 0) {
+        lastEndMs = lastEndMs === null ? segEndMs : Math.max(lastEndMs, segEndMs);
+      }
+
+      state.history[day] = {
+        completedSessions: current.completedSessions + addDone,
+        focusSec: current.focusSec + addSec,
+        firstStartMs,
+        lastEndMs
+      };
+    }
+
+    function recordFocusMs(msAmount, sessionsDone, segStartMs, segEndMs) {
+      const totalMs = Math.max(0, Number(msAmount) || 0) + (Number(state.subSecRemainderMs) || 0);
+      const wholeSec = Math.floor(totalMs / 1000);
+      state.subSecRemainderMs = totalMs % 1000;
+      const targetDay = typeof segStartMs === "number" && segStartMs > 0
+        ? dateKeyFromMs(segStartMs)
+        : todayKey();
+      addToDayHistory(targetDay, wholeSec, sessionsDone, segStartMs, segEndMs);
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object") return;
+
+        if (FOCUS_OPTIONS.includes(parsed.focusMin)) state.focusMin = parsed.focusMin;
+        if (BREAK_OPTIONS.includes(parsed.breakMin)) state.breakMin = parsed.breakMin;
+        if (typeof parsed.isFocus === "boolean") state.isFocus = parsed.isFocus;
+        if (typeof parsed.running === "boolean") state.running = parsed.running;
+        if (typeof parsed.endAt === "number" || parsed.endAt === null) state.endAt = parsed.endAt;
+        if (typeof parsed.remainingMs === "number" && parsed.remainingMs >= 0) {
+          state.remainingMs = parsed.remainingMs;
+        } else {
+          state.remainingMs = durationMsForCurrentMode();
+        }
+        if (typeof parsed.runStartedAt === "number" || parsed.runStartedAt === null) {
+          state.runStartedAt = parsed.runStartedAt;
+        }
+        if (typeof parsed.runStartRemainingMs === "number" || parsed.runStartRemainingMs === null) {
+          state.runStartRemainingMs = parsed.runStartRemainingMs;
+        }
+        if (typeof parsed.subSecRemainderMs === "number" && parsed.subSecRemainderMs >= 0) {
+          state.subSecRemainderMs = parsed.subSecRemainderMs;
+        }
+        if (typeof parsed.showHistory === "boolean") state.showHistory = parsed.showHistory;
+        if (parsed.historySubTab === "daily" || parsed.historySubTab === "archive") {
+          state.historySubTab = parsed.historySubTab;
+        }
+        if (parsed.history && typeof parsed.history === "object" && !Array.isArray(parsed.history)) {
+          state.history = parsed.history;
+        }
+        if (Array.isArray(parsed.importedRows)) {
+          state.importedRows = parsed.importedRows.slice(0, MAX_CSV_DAYS);
+        }
+      } catch (_) {}
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (_) {}
+    }
+
+    function beep() {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        const ctx = new Ctx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = 660;
+        gain.gain.value = 0.08;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => {
+          osc.stop();
+          ctx.close();
+        }, 220);
+      } catch (_) {}
+    }
+
+    function updatePresetHighlight() {
+      focusButtons.forEach((btn) => {
+        btn.classList.toggle("active", Number(btn.dataset.focus) === state.focusMin);
+      });
+      breakButtons.forEach((btn) => {
+        btn.classList.toggle("active", Number(btn.dataset.break) === state.breakMin);
+      });
+    }
+
+    function polarToCartesian(cx, cy, r, angleDeg) {
+      const rad = ((angleDeg - 90) * Math.PI) / 180;
+      return {
+        x: cx + r * Math.cos(rad),
+        y: cy + r * Math.sin(rad)
+      };
+    }
+
+    function createPieSlicePath(cx, cy, r, startAngle, endAngle) {
+      const start = polarToCartesian(cx, cy, r, endAngle);
+      const end = polarToCartesian(cx, cy, r, startAngle);
+      const largeArcFlag = endAngle - startAngle > 180 ? "1" : "0";
+      return [
+        "M", cx, cy,
+        "L", start.x.toFixed(2), start.y.toFixed(2),
+        "A", r, r, 0, largeArcFlag, 0, end.x.toFixed(2), end.y.toFixed(2),
+        "Z"
+      ].join(" ");
+    }
+
+    function renderSevenDayChartAndStats() {
+      const last7Keys = getLastNDaysKeys(7);
+      const slices = last7Keys.map((day) => ({
+        day,
+        focusSec: getDayEntry(day).focusSec
+      }));
+
+      const total7Sec = slices.reduce((sum, item) => sum + item.focusSec, 0);
+      const avgSec = total7Sec / 7;
+      const avgHours = (avgSec / 3600).toFixed(1);
+
+      avgHeadline.textContent = `${avgHours} hrs a day`;
+      avgSub.textContent = `${formatExactDuration(Math.round(avgSec))} avg over the last 7 days`;
+      sevenDayTotalLabel.textContent = `Total: ${formatExactDuration(total7Sec)}`;
+
+      pieSvg.innerHTML = "";
+      sevenDayLegend.innerHTML = "";
+
+      if (total7Sec <= 0) {
+        pieContainer.classList.add("hidden");
+        chartEmpty.classList.remove("hidden");
+        return;
+      }
+
+      pieContainer.classList.remove("hidden");
+      chartEmpty.classList.add("hidden");
+
+      const cx = 60;
+      const cy = 60;
+      const r = 52;
+      const palette = state.isFocus ? FOCUS_SLICE_COLORS : BREAK_SLICE_COLORS;
+      const nonZeroSlices = slices.filter((s) => s.focusSec > 0);
+
+      let currentAngle = 0;
+      nonZeroSlices.forEach((item, idx) => {
+        const color = palette[idx % palette.length];
+        const share = item.focusSec / total7Sec;
+        const sweep = share * 360;
+
+        if (nonZeroSlices.length === 1 || sweep >= 359.9) {
+          const fullCircle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+          fullCircle.setAttribute("cx", cx);
+          fullCircle.setAttribute("cy", cy);
+          fullCircle.setAttribute("r", r);
+          fullCircle.setAttribute("fill", color);
+          pieSvg.appendChild(fullCircle);
+        } else {
+          const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          path.setAttribute("d", createPieSlicePath(cx, cy, r, currentAngle, currentAngle + sweep));
+          path.setAttribute("fill", color);
+          pieSvg.appendChild(path);
+        }
+        currentAngle += sweep;
+
+        const row = document.createElement("div");
+        row.className = "legend-row";
+
+        const left = document.createElement("div");
+        left.className = "legend-left";
+
+        const swatch = document.createElement("span");
+        swatch.className = "swatch";
+        swatch.style.background = color;
+
+        const lbl = document.createElement("span");
+        lbl.className = "legend-label";
+        lbl.textContent = item.day === todayKey() ? "Today" : shortDayLabel(item.day);
+
+        left.appendChild(swatch);
+        left.appendChild(lbl);
+
+        const val = document.createElement("span");
+        val.className = "legend-val";
+        val.textContent = formatExactDuration(item.focusSec);
+
+        row.appendChild(left);
+        row.appendChild(val);
+        sevenDayLegend.appendChild(row);
+      });
+    }
+
+    function renderDailyHistory() {
+      renderSevenDayChartAndStats();
+
+      const days = getLoggedDaysSortedDesc();
+      historyList.innerHTML = "";
+
+      if (days.length === 0) {
+        const empty = document.createElement("li");
+        empty.className = "empty-msg";
+        empty.textContent = "No focus time logged yet.";
+        historyList.appendChild(empty);
+        return;
+      }
+
+      const today = todayKey();
+      days.forEach((day) => {
+        const entry = getDayEntry(day);
+        const li = document.createElement("li");
+        li.className = "history-item";
+
+        const dateSpan = document.createElement("span");
+        dateSpan.className = "history-date";
+        dateSpan.textContent = day === today ? `${day} (Today)` : day;
+
+        const statsSpan = document.createElement("span");
+        statsSpan.className = "history-stats";
+        statsSpan.textContent = `${formatExactDuration(entry.focusSec)} · ${entry.completedSessions} done`;
+
+        li.appendChild(dateSpan);
+        li.appendChild(statsSpan);
+        historyList.appendChild(li);
+      });
+    }
+
+    // CSV Escape & Export (up to the last 366 days)
+    function escapeCsvCell(val) {
+      const str = String(val ?? "");
+      if (/[",\r\n]/.test(str)) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    }
+
+    function buildCsvContent() {
+      const headers = [
+        "Date",
+        "Day of The Week",
+        "No of completed focus sessions",
+        "First Focus Session start",
+        "Last Focus Session End",
+        "Total Hours"
+      ];
+
+      const validCutoffKeys = new Set(getLastNDaysKeys(MAX_CSV_DAYS));
+      const daysAsc = Object.keys(state.history)
+        .filter((day) => {
+          if (!validCutoffKeys.has(day)) return false;
+          const entry = getDayEntry(day);
+          return entry.completedSessions > 0 || entry.focusSec > 0;
+        })
+        .sort()
+        .slice(-MAX_CSV_DAYS);
+
+      const lines = [headers.map(escapeCsvCell).join(",")];
+
+      daysAsc.forEach((day) => {
+        const entry = getDayEntry(day);
+        const totalHours = (entry.focusSec / 3600).toFixed(4);
+        const row = [
+          day,
+          dayOfWeekFromDateKey(day),
+          entry.completedSessions,
+          formatTimeOfDay(entry.firstStartMs),
+          formatTimeOfDay(entry.lastEndMs),
+          totalHours
+        ];
+        lines.push(row.map(escapeCsvCell).join(","));
+      });
+
+      return { csv: lines.join("\r\n"), exportedCount: daysAsc.length };
+    }
+
+    function exportTrackingCsv() {
+      const { csv, exportedCount } = buildCsvContent();
+      const filename = `pomodoro_tracking_${todayKey()}.csv`;
+      try {
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        csvStatus.textContent = `Exported ${exportedCount} ${exportedCount === 1 ? "day" : "days"} (max 366d) to ${filename}`;
+      } catch (_) {
+        const dataUri = "data:text/csv;charset=utf-8," + encodeURIComponent(csv);
+        window.open(dataUri, "_blank");
+        csvStatus.textContent = `Opened CSV export (${exportedCount} days)`;
+      }
+    }
+
+    // CSV Parser & Archive Analytics (accepts up to 366 days)
+    function parseCsvLine(line) {
+      const cells = [];
+      let cur = "";
+      let inQuotes = false;
+
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (inQuotes) {
+          if (ch === '"' && line[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            cur += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === ",") {
+            cells.push(cur.trim());
+            cur = "";
+          } else {
+            cur += ch;
+          }
+        }
+      }
+      cells.push(cur.trim());
+      return cells;
+    }
+
+    function parseImportedCsv(text) {
+      const rawLines = String(text || "")
+        .replace(/^\uFEFF/, "")
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+
+      if (rawLines.length < 2) {
+        return { error: "CSV has no data rows." };
+      }
+
+      const headerCells = parseCsvLine(rawLines[0]).map((h) => h.toLowerCase());
+      const findCol = (candidates) =>
+        headerCells.findIndex((h) => candidates.some((c) => h === c || h.includes(c)));
+
+      const idxDate = findCol(["date"]);
+      const idxDow = findCol(["day of the week", "day of week", "weekday", "day"]);
+      const idxSessions = findCol(["no of completed focus sessions", "completed", "sessions"]);
+      const idxStart = findCol(["first focus session start", "first", "start"]);
+      const idxEnd = findCol(["last focus session end", "last", "end"]);
+      const idxHours = findCol(["total hours", "hours"]);
+
+      if (idxDate === -1 || idxHours === -1) {
+        return { error: "Missing required 'Date' or 'Total Hours' columns." };
+      }
+
+      const parsedRows = [];
+      for (let r = 1; r < rawLines.length; r++) {
+        const cols = parseCsvLine(rawLines[r]);
+        const dateVal = cols[idxDate] || "";
+        if (!dateVal) continue;
+
+        const dowVal = (idxDow !== -1 && cols[idxDow]) ? cols[idxDow] : dayOfWeekFromDateKey(dateVal);
+        const sessionsVal = idxSessions !== -1 ? Math.max(0, parseInt(cols[idxSessions], 10) || 0) : 0;
+        const startVal = idxStart !== -1 && cols[idxStart] ? cols[idxStart] : "--";
+        const endVal = idxEnd !== -1 && cols[idxEnd] ? cols[idxEnd] : "--";
+        const hoursVal = Math.max(0, parseFloat(cols[idxHours]) || 0);
+
+        parsedRows.push({
+          date: dateVal,
+          dayOfWeek: dowVal || "Unknown",
+          completedSessions: sessionsVal,
+          firstStart: startVal,
+          lastEnd: endVal,
+          totalHours: hoursVal
+        });
+      }
+
+      if (parsedRows.length === 0) {
+        return { error: "No valid rows found in CSV." };
+      }
+
+      const sortedByDate = [...parsedRows].sort((a, b) => a.date.localeCompare(b.date));
+      const trimmed = sortedByDate.length > MAX_CSV_DAYS;
+      const rows = sortedByDate.slice(-MAX_CSV_DAYS);
+
+      return { rows, trimmed, originalCount: sortedByDate.length };
+    }
+
+    function renderArchiveSection() {
+      const rows = Array.isArray(state.importedRows) ? state.importedRows.slice(0, MAX_CSV_DAYS) : [];
+      archiveList.innerHTML = "";
+
+      if (rows.length === 0) {
+        favWorkdayVal.textContent = "—";
+        favWorkdaySub.textContent = "No imported rows";
+        archiveAvgVal.textContent = "0.0 hrs";
+        archiveAvgSub.textContent = "0 days in file";
+        archiveTotalHrs.textContent = "0.0 hrs";
+        archiveTotalDays.textContent = "Across 0 days";
+        archiveTotalSessions.textContent = "0";
+        archiveAvgSessions.textContent = "0.0 / day avg";
+
+        const empty = document.createElement("li");
+        empty.className = "empty-msg";
+        empty.textContent = "No CSV imported yet.";
+        archiveList.appendChild(empty);
+        return;
+      }
+
+      let totalHours = 0;
+      let totalSessions = 0;
+      const weekdayTotals = {};
+
+      rows.forEach((row) => {
+        totalHours += row.totalHours;
+        totalSessions += row.completedSessions;
+        const dow = row.dayOfWeek || dayOfWeekFromDateKey(row.date) || "Unknown";
+        if (!weekdayTotals[dow]) {
+          weekdayTotals[dow] = { hours: 0, days: 0 };
+        }
+        weekdayTotals[dow].hours += row.totalHours;
+        weekdayTotals[dow].days += 1;
+      });
+
+      let favDay = "—";
+      let favHours = -1;
+      let favAvg = 0;
+      Object.keys(weekdayTotals).forEach((dow) => {
+        const info = weekdayTotals[dow];
+        const avg = info.days > 0 ? info.hours / info.days : 0;
+        if (info.hours > favHours || (info.hours === favHours && avg > favAvg)) {
+          favDay = dow;
+          favHours = info.hours;
+          favAvg = avg;
+        }
+      });
+
+      const dayCount = rows.length;
+      const avgWorktime = totalHours / dayCount;
+      const avgSess = totalSessions / dayCount;
+
+      favWorkdayVal.textContent = favDay;
+      favWorkdaySub.textContent = `${favHours.toFixed(1)} hrs total (${favAvg.toFixed(1)}h avg)`;
+      archiveAvgVal.textContent = `${avgWorktime.toFixed(1)} hrs`;
+      archiveAvgSub.textContent = `${dayCount} ${dayCount === 1 ? "day" : "days"} in file`;
+      archiveTotalHrs.textContent = `${totalHours.toFixed(1)} hrs`;
+      archiveTotalDays.textContent = `Across ${dayCount} ${dayCount === 1 ? "day" : "days"}`;
+      archiveTotalSessions.textContent = String(totalSessions);
+      archiveAvgSessions.textContent = `${avgSess.toFixed(1)} / day avg`;
+
+      const sortedDesc = [...rows].sort((a, b) => b.date.localeCompare(a.date));
+      sortedDesc.forEach((row) => {
+        const li = document.createElement("li");
+        li.className = "archive-row";
+
+        const top = document.createElement("div");
+        top.className = "archive-row-top";
+
+        const dSpan = document.createElement("span");
+        dSpan.className = "history-date";
+        dSpan.textContent = `${row.date} (${row.dayOfWeek.slice(0, 3)})`;
+
+        const hSpan = document.createElement("span");
+        hSpan.className = "history-stats";
+        hSpan.textContent = `${row.totalHours.toFixed(2)} hrs · ${row.completedSessions} done`;
+
+        top.appendChild(dSpan);
+        top.appendChild(hSpan);
+
+        const sub = document.createElement("div");
+        sub.className = "archive-row-sub";
+        sub.textContent = `First: ${row.firstStart} · Last: ${row.lastEnd}`;
+
+        li.appendChild(top);
+        li.appendChild(sub);
+        archiveList.appendChild(li);
+      });
+    }
+
+    function updateHistorySubTabs() {
+      const isArchive = state.historySubTab === "archive";
+      subTabDaily.classList.toggle("active", !isArchive);
+      subTabDaily.setAttribute("aria-selected", String(!isArchive));
+      subTabArchive.classList.toggle("active", isArchive);
+      subTabArchive.setAttribute("aria-selected", String(isArchive));
+
+      dailySection.classList.toggle("hidden", isArchive);
+      archiveSection.classList.toggle("hidden", !isArchive);
+
+      if (isArchive) {
+        renderArchiveSection();
+      } else {
+        renderDailyHistory();
+      }
+    }
+
+    function animatePanelIn(panel, fromRight) {
+      panel.classList.remove("hidden");
+      panel.classList.add("is-animating", fromRight ? "slide-in-right" : "slide-in-left");
+      void panel.offsetWidth;
+      panel.classList.remove("slide-in-right", "slide-in-left");
+      setTimeout(() => {
+        panel.classList.remove("is-animating");
+      }, 240);
+    }
+
+    function updateViewMode(animate = false) {
+      const incoming = state.showHistory ? historyView : timerView;
+      const outgoing = state.showHistory ? timerView : historyView;
+
+      historyToggleBtn.setAttribute("aria-pressed", String(state.showHistory));
+      historyToggleBtn.textContent = state.showHistory ? "Timer" : "History";
+      viewTitle.textContent = state.showHistory ? "Past Progress" : "Pomodoro";
+
+      if (state.showHistory) {
+        updateHistorySubTabs();
+      }
+
+      if (!animate) {
+        outgoing.classList.add("hidden");
+        incoming.classList.remove("hidden");
+        return;
+      }
+
+      outgoing.classList.add("hidden");
+      animatePanelIn(incoming, state.showHistory);
+    }
+
+    function getCurrentMs(now = Date.now()) {
+      if (!state.running || typeof state.endAt !== "number") {
+        return Math.max(0, state.remainingMs);
+      }
+      return Math.max(0, state.endAt - now);
+    }
+
+    function stopAndResetToSelected(now = Date.now(), forceComplete = false) {
+      if (state.running) {
+        const remMs = getCurrentMs(now);
+        const startRem = typeof state.runStartRemainingMs === "number"
+          ? state.runStartRemainingMs
+          : state.remainingMs;
+        const elapsedMs = Math.max(0, startRem - remMs);
+        const reachedZero = forceComplete || remMs <= 0;
+        const withinGraceWindow = state.isFocus && remMs > 0 && remMs <= COMPLETION_GRACE_MS;
+        const countAsCompleted = reachedZero || withinGraceWindow;
+        const effectiveEndMs = reachedZero && typeof state.endAt === "number"
+          ? Math.min(now, state.endAt)
+          : now;
+        const segStartMs = typeof state.runStartedAt === "number"
+          ? state.runStartedAt
+          : effectiveEndMs - elapsedMs;
+
+        if (state.isFocus) {
+          recordFocusMs(elapsedMs, countAsCompleted ? 1 : 0, segStartMs, effectiveEndMs);
+        }
+
+        if (reachedZero) {
+          state.isFocus = !state.isFocus;
+        }
+      }
+
+      state.running = false;
+      state.endAt = null;
+      state.runStartedAt = null;
+      state.runStartRemainingMs = null;
+      state.remainingMs = durationMsForCurrentMode();
+    }
+
+    function renderMiniscreen(ms) {
+      if (!state.running) {
+        miniscreen.classList.add("hidden");
+        return;
+      }
+      miniscreen.classList.remove("hidden");
+      miniMode.textContent = state.isFocus ? "FOCUS" : "BREAK";
+      miniClock.textContent = formatClock(ms);
+      miniNote.textContent = "Timer ongoing — does not stop until you press Stop";
+    }
+
+    function renderDisplay(now = Date.now()) {
+      const ms = getCurrentMs(now);
+      const activeMins = state.isFocus ? state.focusMin : state.breakMin;
+      const todayStats = getDayEntry(todayKey());
+      const modeChanged = document.body.classList.contains("break-mode") !== !state.isFocus;
+
+      document.body.classList.toggle("break-mode", !state.isFocus);
+      if (modeChanged && state.showHistory && state.historySubTab === "daily") {
+        renderSevenDayChartAndStats();
+      }
+
+      clockEl.textContent = formatClock(ms);
+      modeLabel.textContent = state.isFocus ? `Focus (${activeMins}m)` : `Break (${activeMins}m)`;
+      toggleBtn.textContent = state.running ? "Stop" : "Start";
+      countLabel.textContent = `Today: ${todayStats.completedSessions} done · ${formatExactDuration(todayStats.focusSec)}`;
+      renderMiniscreen(ms);
+      updatePresetHighlight();
+    }
+
+    function tick(now = Date.now()) {
+      if (state.running && typeof state.endAt === "number" && now >= state.endAt) {
+        stopAndResetToSelected(now, true);
+        saveState();
+        beep();
+        if (state.showHistory && state.historySubTab === "daily") renderDailyHistory();
+      }
+      renderDisplay(now);
+    }
+
+    function stopRunningTimer(now = Date.now()) {
+      stopAndResetToSelected(now, false);
+      saveState();
+      renderDisplay(now);
+      if (state.showHistory && state.historySubTab === "daily") renderDailyHistory();
+    }
+
+    subTabDaily.addEventListener("click", () => {
+      state.historySubTab = "daily";
+      saveState();
+      updateHistorySubTabs();
+    });
+
+    subTabArchive.addEventListener("click", () => {
+      state.historySubTab = "archive";
+      saveState();
+      updateHistorySubTabs();
+    });
+
+    exportCsvBtn.addEventListener("click", exportTrackingCsv);
+    exportCsvBtnArchive.addEventListener("click", exportTrackingCsv);
+
+    importCsvBtn.addEventListener("click", () => {
+      csvFileInput.value = "";
+      csvFileInput.click();
+    });
+
+    csvFileInput.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = parseImportedCsv(reader.result);
+        if (result.error) {
+          csvStatus.textContent = result.error;
+          return;
+        }
+        state.importedRows = result.rows;
+        saveState();
+        csvStatus.textContent = result.trimmed
+          ? `Loaded latest ${result.rows.length} of ${result.originalCount} days (366d cap)`
+          : `Loaded ${result.rows.length} ${result.rows.length === 1 ? "day" : "days"} from ${file.name}`;
+        renderArchiveSection();
+      };
+      reader.onerror = () => {
+        csvStatus.textContent = "Could not read CSV file.";
+      };
+      reader.readAsText(file);
+    });
+
+    clearArchiveBtn.addEventListener("click", () => {
+      state.importedRows = [];
+      saveState();
+      csvStatus.textContent = "Archive cleared.";
+      renderArchiveSection();
+    });
+
+    historyToggleBtn.addEventListener("click", () => {
+      state.showHistory = !state.showHistory;
+      saveState();
+      updateViewMode(true);
+      renderDisplay(Date.now());
+    });
+
+    miniStopBtn.addEventListener("click", () => {
+      stopRunningTimer(Date.now());
+    });
+
+    clearHistoryBtn.addEventListener("click", () => {
+      state.history = {};
+      state.subSecRemainderMs = 0;
+      saveState();
+      renderDailyHistory();
+      renderDisplay(Date.now());
+    });
+
+    focusButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const now = Date.now();
+        state.focusMin = Number(btn.dataset.focus);
+        if (!state.running && state.isFocus) {
+          state.remainingMs = state.focusMin * 60 * 1000;
+        }
+        saveState();
+        renderDisplay(now);
+      });
+    });
+
+    breakButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const now = Date.now();
+        state.breakMin = Number(btn.dataset.break);
+        if (!state.running && !state.isFocus) {
+          state.remainingMs = state.breakMin * 60 * 1000;
+        }
+        saveState();
+        renderDisplay(now);
+      });
+    });
+
+    toggleBtn.addEventListener("click", () => {
+      const now = Date.now();
+      if (!state.running) {
+        const baseMs = state.remainingMs > 0 ? state.remainingMs : durationMsForCurrentMode();
+        state.running = true;
+        state.remainingMs = baseMs;
+        state.runStartedAt = now;
+        state.runStartRemainingMs = baseMs;
+        state.endAt = now + baseMs;
+        saveState();
+        renderDisplay(now);
+      } else {
+        stopRunningTimer(now);
+      }
+    });
+
+    resetBtn.addEventListener("click", () => {
+      const now = Date.now();
+      stopAndResetToSelected(now, false);
+      saveState();
+      renderDisplay(now);
+      if (state.showHistory && state.historySubTab === "daily") renderDailyHistory();
+    });
+
+    switchBtn.addEventListener("click", () => {
+      const now = Date.now();
+      if (state.running) {
+        stopAndResetToSelected(now, false);
+      }
+      state.isFocus = !state.isFocus;
+      state.remainingMs = durationMsForCurrentMode();
+      saveState();
+      renderDisplay(now);
+      if (state.showHistory && state.historySubTab === "daily") renderDailyHistory();
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        tick(Date.now());
+      }
+    });
+
+    loadState();
+    updateViewMode(false);
+    tick(Date.now());
+    setInterval(() => tick(Date.now()), 500);
+  </script>
+</body>
+</html>
